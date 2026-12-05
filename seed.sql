@@ -23,10 +23,11 @@ FROM (VALUES ('a0000000-0000-4000-8000-000000000001'::uuid, 0),
 ON CONFLICT DO NOTHING;
 
 INSERT INTO slots (shop_id, start_at, duration, bay_no)
-SELECT s.id, ((d + h * interval '1 hour') AT TIME ZONE 'Europe/Prague'), 60, b
+SELECT s.id, ((d + make_interval(hours => h)) AT TIME ZONE 'Europe/Prague'), 60, b
 FROM (VALUES ('a0000000-0000-4000-8000-000000000001'::uuid), ('a0000000-0000-4000-8000-000000000002'::uuid),
              ('a0000000-0000-4000-8000-000000000003'::uuid)) AS s(id),
-     generate_series((now() AT TIME ZONE 'Europe/Prague')::date, (now() AT TIME ZONE 'Europe/Prague')::date + 13, interval '1 day') AS d,
+     -- d je date (ne timestamptz), takže d + hodiny = místní čas nezávisle na časové zóně spojení
+     LATERAL (SELECT (now() AT TIME ZONE 'Europe/Prague')::date + i AS d FROM generate_series(0, 13) AS i) AS days,
      generate_series(8, 16) AS h,
      generate_series(1, 2) AS b
 WHERE extract(isodow FROM d) < 6 OR (extract(isodow FROM d) = 6 AND h < 12)
@@ -39,7 +40,7 @@ WITH picked AS (
   WHERE s.bay_no = 1 AND s.status = 'free'
     AND (s.start_at AT TIME ZONE 'Europe/Prague')::date BETWEEN (now() AT TIME ZONE 'Europe/Prague')::date + 1
                                                             AND (now() AT TIME ZONE 'Europe/Prague')::date + 2
-    AND extract(hour FROM s.start_at AT TIME ZONE 'Europe/Prague') IN (9, 11)
+    AND extract(hour FROM s.start_at AT TIME ZONE 'Europe/Prague') IN (9, 11, 13)
 ), demo (n, driver, plate, name, phone, vehicle, on_rims, services, price) AS (
   VALUES (1, 'seed-driver-1', '1AB 2345', 'Jan Testovací', '+420 700 000 001', 'car', true, ARRAY['rims'], 600),
          (2, 'seed-driver-2', '2BC 3456', 'Eva Ukázková', '+420 700 000 002', 'suv', false, ARRAY['tires', 'balancing'], 1700),

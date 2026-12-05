@@ -82,8 +82,8 @@ export async function generateSlots(form: FormData) {
   if (plan.length) {
     await db().execute(sql`
       INSERT INTO slots (shop_id, start_at, duration, bay_no)
-      SELECT ${shop.id}, (t::timestamp AT TIME ZONE ${TIME_ZONE}), ${length}, b
-      FROM unnest(${plan.map((p) => p.local)}::text[], ${plan.map((p) => p.bay)}::int[]) AS x(t, b)
+      SELECT ${shop.id}, (x.local::timestamp AT TIME ZONE ${TIME_ZONE}), ${length}, x.bay
+      FROM jsonb_to_recordset(${JSON.stringify(plan)}::jsonb) AS x(local text, bay int)
       ON CONFLICT (shop_id, start_at, bay_no) DO NOTHING`);
   }
   revalidatePath("/servis", "layout");
