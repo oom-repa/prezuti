@@ -1,0 +1,98 @@
+import { setShopApproved } from "@/app/actions";
+import { requireAdmin } from "@/lib/access";
+import { allShops, recentBookings, weeklyMetrics } from "@/lib/queries";
+import { BOOKING_STATUS_LABELS, formatDateTime, formatDay, formatPrice, noShowRate } from "@/lib/tires";
+
+const percent = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)} %`);
+
+// Admin platformy: schvalování servisů, metriky, přehled rezervací.
+export default async function AdminPage() {
+  await requireAdmin();
+  const [shopList, bookingList, weeks] = await Promise.all([allShops(), recentBookings(), weeklyMetrics()]);
+  const done = weeks.reduce((s, w) => s + w.done, 0);
+  const noShow = weeks.reduce((s, w) => s + w.no_show, 0);
+
+  return (
+    <div>
+      <h1 className="h1">Admin</h1>
+
+      <h2 className="h2">Servisy</h2>
+      <ul className="flex flex-col gap-2">
+        {shopList.map((shop) => (
+          <li key={shop.id} className="card flex flex-wrap items-center gap-3" data-testid="admin-shop">
+            <span className="font-medium">{shop.name}</span>
+            <span className="text-sm text-slate-500">
+              {shop.city} {shop.district} · {shop.bays} stání {shop.mobileService && "· mobilní"}
+            </span>
+            <span className="ml-auto flex items-center gap-2">
+              {shop.approved ? (
+                <span className="badge bg-emerald-100 text-emerald-800">Schválen</span>
+              ) : (
+                <span className="badge bg-amber-100 text-amber-800">Čeká</span>
+              )}
+              <form action={setShopApproved.bind(null, shop.id, !shop.approved)}>
+                <button className={shop.approved ? "btn" : "btn-primary"}>{shop.approved ? "Pozastavit" : "Schválit"}</button>
+              </form>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="h2">Metriky</h2>
+      <p className="mb-2 text-sm">
+        No-show rate (8 týdnů): <strong data-testid="no-show-rate">{percent(noShowRate(done, noShow))}</strong> ({noShow} z{" "}
+        {done + noShow} odbavených)
+      </p>
+      <table className="text-sm">
+        <thead>
+          <tr className="text-left text-slate-500">
+            <th className="pr-4">Týden od</th>
+            <th className="pr-4">Rezervací</th>
+            <th className="pr-4">Hotovo</th>
+            <th className="pr-4">Nedorazil</th>
+            <th>Zrušeno</th>
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((w) => (
+            <tr key={w.week}>
+              <td className="pr-4">{formatDay(w.week)}</td>
+              <td className="pr-4 font-semibold">{w.total}</td>
+              <td className="pr-4">{w.done}</td>
+              <td className="pr-4">{w.no_show}</td>
+              <td>{w.cancelled}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2 className="h2">Poslední rezervace</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-slate-500">
+              <th className="pr-3">Termín</th>
+              <th className="pr-3">Servis</th>
+              <th className="pr-3">SPZ</th>
+              <th className="pr-3">Typ</th>
+              <th className="pr-3">Cena</th>
+              <th>Stav</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bookingList.map(({ booking, slot, shopName }) => (
+              <tr key={booking.id} className="border-t border-slate-200">
+                <td className="pr-3">{formatDateTime(slot.startAt)}</td>
+                <td className="pr-3">{shopName}</td>
+                <td className="pr-3 font-mono">{booking.plate}</td>
+                <td className="pr-3">{booking.serviceType === "mobile" ? "mobilní" : "v servisu"}</td>
+                <td className="pr-3">{formatPrice(booking.price)}</td>
+                <td>{BOOKING_STATUS_LABELS[booking.status]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

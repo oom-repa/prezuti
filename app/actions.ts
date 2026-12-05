@@ -1,0 +1,202 @@
+"use server";
+
+import { and, eq, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin, requireProfile, requireShop } from "@/lib/access";
+import { db } from "@/lib/db";
+import { priceLists } from "@/lib/queries";
+import { bookings, profiles, shopServices, shops, slots } from "@/lib/schema";
+import {
+  canCancel,
+  normalizePlate,
+  quote,
+  SERVICE_TYPES,
+  SLOT_LENGTHS,
+  slotPlan,
+  TIME_ZONE,
+  VEHICLE_CLASSES,
+  type BookingStatus,
+  type VehicleClass,
+} from "@/lib/tires";
+
+// Všechny zápisy. Každá akce si ověří přihlášení a vlastnictví (v zadání „RLS“).
+
+const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+const int = (form: FormData, key: string, fallback = 0) => Math.max(0, Math.round(Number(text(form, key)) || fallback));
+const checked = (form: FormData, key: string) => form.get(key) === "on";
+
+// --- Servis ---
+
+/** Založení nebo úprava profilu servisu a ceníku. Nový servis čeká na schválení adminem. */
+export async function saveShop(form: FormData) {
+  const profile = await requireProfile();
+  const values = {
+    name: text(form, "name"),
+    address: text(form, "address"),
+    city: text(form, "city"),
+    district: text(form, "district"),
+    openingHours: text(form, "openingHours"),
+    phone: text(form, "phone"),
+    bays: Math.max(1, int(form, "bays", 1)),
+    mobileService: checked(form, "mobileService"),
+    mobileArea: text(form, "mobileArea"),
+    mobileFee: int(form, "mobileFee"),
+    cancelHours: int(form, "cancelHours", 24),
+  };
+  const prices = SERVICE_TYPES.flatMap((type) =>
+    VEHICLE_CLASSES.map((vehicleClass) => ({ type, vehicleClass, raw: text(form, `price-${type}-${vehicleClass}`) })),
+  ).filter((p) => p.raw !== "");
+
+  await db().transaction(async (tx) => {
+    const [shop] = await tx
+      .insert(shops)
+      .values({ userId: profile.userId, approved: false, ...values })
+      .onConflictDoUpdate({ target: shops.userId, set: values })
+      .returning({ id: shops.id });
+    await tx.delete(shopServices).where(eq(shopServices.shopId, shop.id));
+    if (prices.length) {
+      await tx
+        .insert(shopServices)
+        .values(prices.map((p) => ({ shopId: shop.id, type: p.type, vehicleClass: p.vehicleClass, price: Math.round(Number(p.raw)) || 0 })));
+    }
+    if (profile.role === "driver") await tx.update(profiles).set({ role: "shop" }).where(eq(profiles.userId, profile.userId));
+  });
+  revalidatePath("/", "layout");
+  redirect("/servis");
+}
+
+/** Hromadné vygenerování slotů; existující sloty (stejný čas a stání) zůstanou beze změny. */
+export async function generateSlots(form: FormData) {
+  const shop = await requireShop();
+  const length = Number(text(form, "length"));
+  const plan = slotPlan({
+    dateFrom: text(form, "dateFrom"),
+    dateTo: text(form, "dateTo"),
+    timeFrom: text(form, "timeFrom"),
+    timeTo: text(form, "timeTo"),
+    length: SLOT_LENGTHS.includes(length as 30) ? length : 60,
+    bays: Math.min(20, Math.max(1, int(form, "bays", shop.bays))),
+    weekends: checked(form, "weekends"),
+  });
+  if (plan.length) {
+    await db().execute(sql`
+      INSERT INTO slots (shop_id, start_at, duration, bay_no)
+      SELECT ${shop.id}, (t::timestamp AT TIME ZONE ${TIME_ZONE}), ${length}, b
+      FROM unnest(${plan.map((p) => p.local)}::text[], ${plan.map((p) => p.bay)}::int[]) AS x(t, b)
+      ON CONFLICT (shop_id, start_at, bay_no) DO NOTHING`);
+  }
+  revalidatePath("/servis", "layout");
+  redirect(`/servis?vygenerovano=${plan.length}`);
+}
+
+/** Ruční blokace / odblokování volného slotu. */
+export async function toggleBlock(slotId: string) {
+  const shop = await requireShop();
+  await db().execute(sql`
+    UPDATE slots SET status = CASE status WHEN 'free' THEN 'blocked' ELSE 'free' END
+    WHERE id = ${slotId} AND shop_id = ${shop.id} AND status IN ('free', 'blocked')`);
+  revalidatePath("/servis", "layout");
+}
+
+/** Odbavení fronty: přijato → hotovo / nedorazil. */
+export async function setBookingStatus(bookingId: string, status: Extract<BookingStatus, "arrived" | "done" | "no_show">) {
+  const shop = await requireShop();
+  if (!["arrived", "done", "no_show"].includes(status)) throw new Error("Neplatný stav");
+  await db().execute(sql`
+    UPDATE bookings b SET status = ${status}
+    FROM slots s
+    WHERE b.id = ${bookingId} AND s.id = b.slot_id AND s.shop_id = ${shop.id} AND b.status <> 'cancelled'`);
+  revalidatePath("/servis", "layout");
+}
+
+// --- Řidič ---
+
+/**
+ * Rezervace: v jedné transakci zabere první volné stání v daném čase
+ * (UPDATE … WHERE status = 'free' s FOR UPDATE SKIP LOCKED), takže dva současní řidiči
+ * nedostanou totéž stání. Unikátní index na platnou rezervaci slotu je pojistka v databázi.
+ */
+export async function createBooking(form: FormData) {
+  const profile = await requireProfile();
+  const shopId = text(form, "shopId");
+  const start = new Date(text(form, "start"));
+  const mode = text(form, "mode") === "mobile" ? "mobile" : "shop";
+  const vehicle = (VEHICLE_CLASSES.includes(text(form, "vehicle") as VehicleClass) ? text(form, "vehicle") : "car") as VehicleClass;
+  const [shop] = await db().select().from(shops).where(and(eq(shops.id, shopId), eq(shops.approved, true)));
+  if (!shop || (mode === "mobile" && !shop.mobileService)) throw new Error("Servis nenalezen");
+
+  const onRims = text(form, "onRims") === "yes";
+  const { services, price } = quote((await priceLists([shop.id])).get(shop.id) ?? [], {
+    vehicle,
+    onRims,
+    balancing: checked(form, "balancing"),
+    storage: checked(form, "storage"),
+    mobileFee: mode === "mobile" ? shop.mobileFee : 0,
+  });
+
+  const bookingId = await db().transaction(async (tx) => {
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      UPDATE slots SET status = 'booked'
+      WHERE status = 'free' AND id = (
+        SELECT id FROM slots
+        WHERE shop_id = ${shop.id} AND start_at = ${start.toISOString()}::timestamptz AND status = 'free' AND start_at > now()
+        ORDER BY bay_no LIMIT 1 FOR UPDATE SKIP LOCKED)
+      RETURNING id`);
+    if (!rows.length) return null;
+    const storedTires = checked(form, "storedTires");
+    const [booking] = await tx
+      .insert(bookings)
+      .values({
+        slotId: rows[0].id,
+        driverId: profile.userId,
+        serviceType: mode,
+        vehicleClass: vehicle,
+        services,
+        price,
+        name: text(form, "name"),
+        phone: text(form, "phone"),
+        plate: normalizePlate(text(form, "plate")),
+        onRims,
+        storedTires,
+        storageNo: storedTires ? text(form, "storageNo") : "",
+        address: mode === "mobile" ? text(form, "address") : null,
+        note: text(form, "note"),
+        status: "booked",
+      })
+      .returning({ id: bookings.id });
+    return booking.id;
+  });
+
+  if (!bookingId) {
+    const back = new URLSearchParams({ shop: shop.id, start: start.toISOString(), mode, vehicle, error: "taken" });
+    redirect(`/rezervace/nova?${back}`);
+  }
+  revalidatePath("/moje");
+  redirect(`/moje?ok=${bookingId}`);
+}
+
+/** Zrušení řidičem nejpozději X hodin předem (X nastavuje servis); slot se uvolní. */
+export async function cancelBooking(bookingId: string) {
+  const profile = await requireProfile();
+  const [row] = await db()
+    .select({ booking: bookings, startAt: slots.startAt, cancelHours: shops.cancelHours })
+    .from(bookings)
+    .innerJoin(slots, eq(slots.id, bookings.slotId))
+    .innerJoin(shops, eq(shops.id, slots.shopId))
+    .where(and(eq(bookings.id, bookingId), eq(bookings.driverId, profile.userId)));
+  if (!row || !canCancel(row.booking.status, row.startAt, row.cancelHours)) throw new Error("Rezervaci už nelze zrušit");
+  await db().transaction(async (tx) => {
+    await tx.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, bookingId));
+    await tx.update(slots).set({ status: "free" }).where(eq(slots.id, row.booking.slotId));
+  });
+  revalidatePath("/moje");
+}
+
+// --- Admin ---
+
+export async function setShopApproved(shopId: string, approved: boolean) {
+  await requireAdmin();
+  await db().update(shops).set({ approved }).where(eq(shops.id, shopId));
+  revalidatePath("/admin");
+}

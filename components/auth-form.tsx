@@ -1,0 +1,58 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; next?: string }) {
+  // Návrat tam, odkud uživatel přišel (např. rozpracovaná rezervace); jen cesty v rámci appky.
+  const target = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const query = target === "/" ? "" : `?next=${encodeURIComponent(target)}`;
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  // onSubmit místo `action`: React po akci formulář vyprázdní a po špatném hesle by zmizel i e-mail.
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError("");
+    const email = String(form.get("email"));
+    const password = String(form.get("password"));
+    try {
+      // @neon/auth při chybě (např. špatné heslo) výjimku vyhazuje, jindy ji vrací v `error`.
+      const { error } =
+        mode === "sign-up"
+          ? await authClient.signUp.email({ email, password, name: String(form.get("name")) })
+          : await authClient.signIn.email({ email, password });
+      if (error) throw error;
+      window.location.href = target;
+    } catch (e) {
+      const message = (e as { message?: string } | null)?.message ?? "";
+      setError(message === "Invalid email or password" ? "Špatný e-mail nebo heslo" : message || "Nepovedlo se");
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mx-auto mt-16 flex max-w-sm flex-col gap-3 px-4">
+      <h1 className="text-2xl font-bold">{mode === "sign-up" ? "Registrace" : "Přihlášení"}</h1>
+      {mode === "sign-up" && <input name="name" placeholder="Jméno" required className="input" />}
+      <input name="email" type="email" placeholder="E-mail" required className="input" />
+      <input name="password" type="password" placeholder="Heslo (aspoň 8 znaků)" minLength={8} required className="input" />
+      {error && <p className="text-red-600">{error}</p>}
+      <button disabled={pending} className="btn-primary">
+        {mode === "sign-up" ? "Zaregistrovat" : "Přihlásit"}
+      </button>
+      {mode === "sign-up" ? (
+        <Link href={`/auth/sign-in${query}`} className="text-sm text-slate-500">
+          Už mám účet
+        </Link>
+      ) : (
+        <Link href={`/auth/sign-up${query}`} className="text-sm text-slate-500">
+          Nemám účet – registrace
+        </Link>
+      )}
+    </form>
+  );
+}
