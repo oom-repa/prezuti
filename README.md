@@ -17,6 +17,7 @@ Marketplace pro přezutí pneumatik (MVP): pneuservisy vypíšou sloty, řidič 
 - `lib/access.ts` – profil a role přihlášeného; `lib/auth.ts` – Neon Auth
 - Rezervace je atomická: `UPDATE slots … WHERE status = 'free'` s `FOR UPDATE SKIP LOCKED` v transakci + unikátní index „jedna platná rezervace na slot“
 - `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu); `seed.sql` – fiktivní data (3 servisy s ceníky, sloty na 14 dní se 2 stáními, 5 rezervací)
+- `lib/demo-data.ts` – řidič bez rezervací dostane po přihlášení 2 ukázkové (nadcházející přezutí a jedno hotové)
 
 ## Spuštění
 

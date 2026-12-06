@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { currentProfile } from "@/lib/access";
 import { currentUser } from "@/lib/auth";
+import { ensureDemoData } from "@/lib/demo-data";
 import { searchShops } from "@/lib/queries";
 import {
   formatDateTime,
@@ -24,7 +26,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
   const to = params.to || pragueDate(7);
   const mode: ServiceMode = params.mode === "mobile" ? "mobile" : "shop";
   const vehicle = (VEHICLE_CLASSES.includes(params.vehicle as VehicleClass) ? params.vehicle : "car") as VehicleClass;
-  const [results, user] = await Promise.all([searchShops({ q, from, to, mode }), currentUser()]);
+  const user = await currentUser();
+  // Přihlášený řidič bez rezervací dostane ukázkové (profil s rolí řidiče vznikne v currentProfile).
+  if (user && (await currentProfile())) await ensureDemoData(user);
+  const results = await searchShops({ q, from, to, mode });
 
   function bookHref(shopId: string, start: Date) {
     const target = `/rezervace/nova?${new URLSearchParams({ shop: shopId, start: start.toISOString(), mode, vehicle })}`;
