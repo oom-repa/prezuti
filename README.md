@@ -1,8 +1,55 @@
 # Přezutí (prezuti)
 
-Marketplace pro přezutí pneumatik (MVP): pneuservisy vypíšou sloty, řidič si z mobilu zarezervuje přesný čas (v servisu nebo mobilní službu s příplatkem), servis odbavuje denní frontu a sleduje obsazenost. Platba na místě. Zadání: https://trello.com/c/IhWau8Wj
+Marketplace pro přezutí pneumatik (MVP): pneuservisy vypíšou sloty, řidič si z mobilu zarezervuje přesný čas (v servisu nebo mobilní službu s příplatkem), servis odbavuje denní frontu a sleduje obsazenost. Platba na místě.
 
 **Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, Neon Postgres + Drizzle (jen query builder), Neon Auth (Managed Better Auth, e-mail + heslo). Hosting Vercel (`fra1`), `Dockerfile` jako záložní cesta.
+
+## Kontext
+
+Co appka řeší a proč. Tahle sekce je zadání pro vývojáře a coding agenty; zbytek README popisuje, co je hotové a jak to spustit.
+
+### Problém
+Přezouvání pneumatik je dvakrát ročně boj: fronty, čekání, nejistý čas.
+
+### Pro koho
+Řidiči a pneuservisy; provozovatel schvaluje servisy.
+
+### Co má appka dělat
+- Profil servisu: adresa, otevírací doba, služby a ceník podle typu vozu, mobilní služba ano nebo ne (příplatek a oblast), počet stání.
+- Termíny: servis je generuje hromadně (rozsah dní, hodiny, délka, počet stání) a může je ručně blokovat; denní mřížka se stavem.
+- Rezervace řidičem je jádro: hledání podle města, data a typu služby (v servisu nebo mobilní), seznam servisů s nejbližšími volnými termíny a cenou, formulář (jméno, telefon, SPZ, typ vozu, pneu na discích, uskladněné pneu a číslo úložky, poznámka, u mobilní služby adresa).
+- Potvrzení je okamžité a termín se zabere atomicky, bez dvojích rezervací.
+- Řidič má lehkou registraci, přehled rezervací a zrušení do nastaveného počtu hodin předem.
+- Servis: denní fronta (čas, SPZ, služba, telefon) se stavy přijato, hotovo, nedorazil; tisková sjetina; přehled obsazenosti po dnech, aby viděl špičky.
+- Provozovatel: schvalování servisů, přehled rezervací, základní čísla (rezervace za týden, podíl nedorazivších).
+- Řidič má zarezervovat z mobilu do 90 sekund; pohled servisu je fronta na tabletu u pultu.
+
+### Co záměrně není v rozsahu
+- Online platby, SMS a e-maily, sklad pneumatik (jen číslo úložky), věrnostní program, mapy, AI.
+
+### Hotovo, když
+1. Servis si vygeneruje termíny na dva týdny se dvěma stáními.
+2. Řidič najde nejbližší volný termín a zarezervuje s SPZ; dvojí rezervace téhož termínu není možná.
+3. Servis odbavuje denní frontu a označuje hotovo nebo nedorazil; přehled ukazuje špičky.
+4. Mobilní služba jde rezervovat s adresou a příplatkem.
+
+### Kde je potenciál a co má prototyp ověřit
+- Bolest je skutečná a každoroční, ale větší servisy a řetězce mají vlastní rezervace.
+- Servisy nemají důvod platit provizi, když mají ve špičce plno i bez appky.
+- Zajímavější je mobilní přezutí (skutečná úspora času), ale je provozně náročné a taky sezónní.
+- Pokud vůbec, pak jako funkce existujícího softwaru pro autoservisy.
+- Ověřit: je rezervace pro řidiče rychlejší než telefon?
+
+### Rizika a hranice
+- Sezónní tržiště je nejtěžší druh: poptávka je ve dvou krátkých obdobích a dvakrát ročně je třeba znovu získat pozornost obou stran.
+- Tenké marže, platba na místě.
+- Nápad je v archivu.
+
+### Zásady pro prototyp
+- Řeší se hlavní průchod, ne okrajové stavy. Appka má vypadat jako hotový produkt, uvnitř zůstat jednoduchá.
+- Nemusí být v produkční kvalitě, ale musí jít snadno hlásit a rychle opravovat chyby.
+- Rozhoduje, jestli prototyp ukáže podnikatelský potenciál nápadu.
+- Repo je veřejné: žádná tajemství, v seedu jen vymyšlená data.
 
 ## Role a stránky
 
