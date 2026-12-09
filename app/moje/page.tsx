@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cancelBooking } from "@/app/actions";
+import { QuickQuestion } from "@/components/feedback";
 import { requireProfile } from "@/lib/access";
 import { driverBookings } from "@/lib/queries";
 import { BOOKING_STATUS_LABELS, canCancel, formatDateTime, formatPrice, SERVICE_LABELS, VEHICLE_LABELS } from "@/lib/tires";
@@ -17,6 +18,7 @@ export default async function MyBookingsPage({ searchParams }: { searchParams: P
           Hotovo, termín je váš. Platí se na místě.
         </p>
       )}
+      {ok && <QuickQuestion topic="after_booking" question="Bylo to rychlejší než volat do servisu?" />}
       {rows.length === 0 && (
         <p className="text-slate-500">
           Zatím nic. <Link href="/">Najít termín</Link>

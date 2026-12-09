@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { setBookingStatus, toggleBlock } from "@/app/actions";
+import { FeedbackLink } from "@/components/feedback";
 import { requireShop } from "@/lib/access";
 import { shopDay } from "@/lib/queries";
 import { addDays, BOOKING_STATUS_LABELS, formatDay, formatTime, pragueDate, SERVICE_LABELS, VEHICLE_LABELS } from "@/lib/tires";
@@ -26,6 +27,12 @@ export default async function ShopDayPage({ searchParams }: { searchParams: Prom
           →
         </Link>
         <span className="ml-auto flex gap-2">
+          <FeedbackLink
+            label="Co mi tu chybí?"
+            topic="shop_queue"
+            title="Co vám u fronty chybí?"
+            placeholder="Co byste u pultu potřebovali vidět nebo udělat jinak?"
+          />
           <Link href={`/servis/tisk?d=${day}`} className="btn">
             Tisková sjetina
           </Link>

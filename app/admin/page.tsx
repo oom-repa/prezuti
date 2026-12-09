@@ -2,15 +2,22 @@ import { setShopApproved } from "@/app/actions";
 import { isDemoProfile, requireAdmin } from "@/lib/access";
 import { isDemoOwner } from "@/lib/demo-account";
 import { demoUserIds } from "@/lib/demo-data";
-import { allShops, recentBookings, weeklyMetrics } from "@/lib/queries";
-import { BOOKING_STATUS_LABELS, formatDateTime, formatDay, formatPrice, noShowRate } from "@/lib/tires";
+import { allShops, bookingSpeedVotes, recentBookings, recentDemands, weeklyMetrics } from "@/lib/queries";
+import { BOOKING_STATUS_LABELS, formatDateTime, formatDay, formatPrice, noShowRate, VEHICLE_LABELS } from "@/lib/tires";
 
 const percent = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)} %`);
 
 // Admin platformy: schvalování servisů, metriky, přehled rezervací.
 export default async function AdminPage() {
   const admin = await requireAdmin();
-  const [shopList, bookingList, weeks, demoIds] = await Promise.all([allShops(), recentBookings(), weeklyMetrics(), demoUserIds()]);
+  const [shopList, bookingList, weeks, demandList, votes, demoIds] = await Promise.all([
+    allShops(),
+    recentBookings(),
+    weeklyMetrics(),
+    recentDemands(),
+    bookingSpeedVotes(),
+    demoUserIds(),
+  ]);
   // Demo provozovatel je veřejný: skutečné servisy jen vidí a SPZ skutečných řidičů má skryté.
   const demo = isDemoProfile(admin);
   const editable = (userId: string) => !demo || isDemoOwner(userId, demoIds);
@@ -77,6 +84,44 @@ export default async function AdminPage() {
           ))}
         </tbody>
       </table>
+
+      <p className="mt-4 text-sm">
+        Rychlejší než volat do servisu? <strong data-testid="speed-votes">👍 {votes.up} · 👎 {votes.down}</strong>
+      </p>
+
+      <h2 className="h2">Poptávky bez volného termínu ({demandList.length})</h2>
+      {demandList.length === 0 ? (
+        <p className="text-sm text-slate-500">Zatím žádné.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-slate-500">
+                <th className="pr-3">Kdy přišla</th>
+                <th className="pr-3">Kde</th>
+                <th className="pr-3">Kdy</th>
+                <th className="pr-3">Služba</th>
+                <th className="pr-3">Kontakt</th>
+                <th>Poznámka</th>
+              </tr>
+            </thead>
+            <tbody>
+              {demandList.map((d) => (
+                <tr key={d.id} className="border-t border-slate-200" data-testid="admin-demand">
+                  <td className="pr-3">{formatDateTime(d.createdAt)}</td>
+                  <td className="pr-3">{d.place}</td>
+                  <td className="pr-3">{d.wantedWhen}</td>
+                  <td className="pr-3">
+                    {d.serviceType === "mobile" ? "mobilní" : "v servisu"}, {VEHICLE_LABELS[d.vehicleClass]}
+                  </td>
+                  <td className="pr-3">{d.contact}</td>
+                  <td>{d.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <h2 className="h2">Poslední rezervace</h2>
       <div className="overflow-x-auto">

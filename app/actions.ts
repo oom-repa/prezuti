@@ -6,8 +6,10 @@ import { redirect } from "next/navigation";
 import { isDemoProfile, requireAdmin, requireProfile, requireShop } from "@/lib/access";
 import { db } from "@/lib/db";
 import { isDemoShop } from "@/lib/demo-data";
+import { demandText, KIND_LABELS } from "@/lib/feedback";
+import { createFeedbackIssue, feedbackContext } from "@/lib/feedback-server";
 import { priceLists } from "@/lib/queries";
-import { bookings, profiles, shopServices, shops, slots } from "@/lib/schema";
+import { bookings, demands, profiles, shopServices, shops, slots } from "@/lib/schema";
 import {
   canCancel,
   normalizePlate,
@@ -194,6 +196,47 @@ export async function cancelBooking(bookingId: string) {
     await tx.update(slots).set({ status: "free" }).where(eq(slots.id, row.booking.slotId));
   });
   revalidatePath("/moje");
+}
+
+// --- Poptávka (i bez přihlášení) ---
+
+const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/**
+ * Hledání bez volného termínu: „Kdy a kde potřebujete přezout?“ se uloží jako poptávka
+ * a s FEEDBACK_GITHUB_TOKEN i jako issue v soukromém repu zpětné vazby (bez kontaktu).
+ */
+export async function saveDemand(form: FormData) {
+  const ctx = await feedbackContext();
+  const mode = text(form, "mode") === "mobile" ? "mobile" : "shop";
+  const vehicle = (VEHICLE_CLASSES.includes(text(form, "vehicle") as VehicleClass) ? text(form, "vehicle") : "car") as VehicleClass;
+  const from = text(form, "from");
+  const to = text(form, "to");
+  const values = {
+    place: text(form, "place").slice(0, 200),
+    wantedWhen: text(form, "when").slice(0, 200),
+    serviceType: mode,
+    vehicleClass: vehicle,
+    dateFrom: isDate(from) ? from : null,
+    dateTo: isDate(to) ? to : null,
+    contact: text(form, "contact").slice(0, 200),
+    note: text(form, "note").slice(0, 2000),
+    ref: ctx.ref,
+    userId: ctx.userId,
+  } as const;
+  const [saved] = await db().insert(demands).values(values).returning({ id: demands.id });
+
+  const body = [
+    demandText({ place: values.place, when: values.wantedWhen, mode, vehicle, note: values.note, search: `${from} – ${to}` }),
+    "",
+    "---",
+    `Účet: ${ctx.userEmail ?? "nepřihlášený"}${ctx.role ? ` (${ctx.role})` : ""} · Odkaz od: ${ctx.ref ?? "–"} · Verze: ${ctx.appVersion}`,
+  ].join("\n");
+  const issueUrl = await createFeedbackIssue(`[${KIND_LABELS.demand}] ${values.place || "?"}, ${values.wantedWhen || "?"}`.slice(0, 200), body);
+  if (issueUrl) await db().update(demands).set({ githubIssueUrl: issueUrl }).where(eq(demands.id, saved.id));
+
+  const back = new URLSearchParams({ q: text(form, "q"), from, to, mode, vehicle, poptavka: "1" });
+  redirect(`/?${back}`);
 }
 
 // --- Admin ---

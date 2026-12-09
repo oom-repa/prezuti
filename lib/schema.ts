@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, integer, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { BookingStatus, Role, ServiceMode, ServiceType, SlotStatus, VehicleClass } from "./tires.ts";
 
 // Zrcadlí migrations/*.sql – tabulky se zakládají migracemi, ne Drizzlem.
@@ -66,5 +66,43 @@ export const bookings = pgTable("bookings", {
   address: text("address"),
   note: text("note").notNull(),
   status: text("status").$type<BookingStatus>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Zpětná vazba z appky (migrations/002_feedback.sql). */
+export const feedback = pgTable("feedback", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: text("kind").notNull(),
+  topic: text("topic"),
+  rating: smallint("rating"),
+  message: text("message"),
+  author: text("author"),
+  ref: text("ref"),
+  userId: text("user_id"),
+  userEmail: text("user_email"),
+  role: text("role"),
+  pageUrl: text("page_url"),
+  appVersion: text("app_version"),
+  userAgent: text("user_agent"),
+  viewport: text("viewport"),
+  lastError: text("last_error"),
+  githubIssueUrl: text("github_issue_url"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Poptávka z hledání bez volného termínu (migrations/002_feedback.sql). */
+export const demands = pgTable("demands", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  place: text("place").notNull(),
+  wantedWhen: text("wanted_when").notNull(),
+  serviceType: text("service_type").$type<ServiceMode>().notNull(),
+  vehicleClass: text("vehicle_class").$type<VehicleClass>().notNull(),
+  dateFrom: date("date_from", { mode: "string" }),
+  dateTo: date("date_to", { mode: "string" }),
+  contact: text("contact").notNull(),
+  note: text("note").notNull(),
+  ref: text("ref"),
+  userId: text("user_id"),
+  githubIssueUrl: text("github_issue_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

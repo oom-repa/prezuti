@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { bookings, shopServices, shops, slots } from "@/lib/schema";
+import { bookings, demands, shopServices, shops, slots } from "@/lib/schema";
 import { TIME_ZONE, type PriceList, type ServiceMode } from "@/lib/tires";
 
 // Čtení. Každý dotaz pro servis/řidiče filtruje podle vlastníka (v zadání „RLS“).
@@ -141,4 +141,17 @@ export async function weeklyMetrics() {
     WHERE s.start_at >= now() - interval '8 weeks' AND s.start_at < now() + interval '2 weeks'
     GROUP BY 1 ORDER BY 1 DESC`);
   return rows;
+}
+
+/** Poslední poptávky z hledání bez volného termínu. */
+export async function recentDemands(limit = 30) {
+  return db().select().from(demands).orderBy(desc(demands.createdAt)).limit(limit);
+}
+
+/** Odpovědi na „Bylo to rychlejší než volat do servisu?“ (palec nahoru / dolů). */
+export async function bookingSpeedVotes() {
+  const { rows } = await db().execute<{ up: number; down: number }>(sql`
+    SELECT count(*) FILTER (WHERE rating = 1)::int AS up, count(*) FILTER (WHERE rating = -1)::int AS down
+    FROM feedback WHERE kind = 'rating' AND topic = 'after_booking'`);
+  return rows[0] ?? { up: 0, down: 0 };
 }
