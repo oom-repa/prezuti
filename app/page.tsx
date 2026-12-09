@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { saveDemand } from "@/app/actions";
 import { currentProfile } from "@/lib/access";
 import { currentUser } from "@/lib/auth";
 import { ensureDemoData } from "@/lib/demo-data";
 import { searchShops } from "@/lib/queries";
 import {
   formatDateTime,
+  formatDay,
   formatPrice,
   formatShortDate,
   formatTime,
@@ -16,7 +18,7 @@ import {
   type VehicleClass,
 } from "@/lib/tires";
 
-type Search = { q?: string; from?: string; to?: string; mode?: string; vehicle?: string };
+type Search = { q?: string; from?: string; to?: string; mode?: string; vehicle?: string; poptavka?: string };
 
 // Hledání řidiče: město/část + datum od–do + v servisu / mobilní → servisy s nejbližšími volnými sloty.
 export default async function Home({ searchParams }: { searchParams: Promise<Search> }) {
@@ -30,6 +32,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
   // Přihlášený řidič bez rezervací dostane ukázkové (profil s rolí řidiče vznikne v currentProfile).
   if (user && (await currentProfile())) await ensureDemoData(user);
   const results = await searchShops({ q, from, to, mode });
+  const noFreeSlot = results.every((shop) => shop.slots.length === 0);
 
   function bookHref(shopId: string, start: Date) {
     const target = `/rezervace/nova?${new URLSearchParams({ shop: shopId, start: start.toISOString(), mode, vehicle })}`;
@@ -73,6 +76,46 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
       </form>
 
       {results.length === 0 && <p className="text-slate-500">Nic jsme nenašli. Zkuste jiné město nebo delší rozsah dní.</p>}
+      {params.poptavka ? (
+        <p className="mb-6 rounded bg-emerald-50 p-3 text-emerald-800" role="status" data-testid="demand-saved">
+          Díky, poptávku jsme uložili. Dáme vědět servisům v okolí.
+        </p>
+      ) : (
+        noFreeSlot && (
+          <form action={saveDemand} className="card mb-6 grid grid-cols-1 gap-3 border-teal-200 bg-teal-50 sm:grid-cols-2" data-testid="demand-form">
+            <h2 className="text-lg font-semibold sm:col-span-2">Kdy a kde potřebujete přezout?</h2>
+            <p className="-mt-2 text-sm text-slate-600 sm:col-span-2">Volný termín teď nemáme. Napište, co hledáte, a pomůže nám to získat servisy tam, kde chybí.</p>
+            <input type="hidden" name="q" value={q} />
+            <input type="hidden" name="from" value={from} />
+            <input type="hidden" name="to" value={to} />
+            <input type="hidden" name="mode" value={mode} />
+            <input type="hidden" name="vehicle" value={vehicle} />
+            <label className="label">
+              Kde
+              <input name="place" required defaultValue={q} placeholder="Město, část nebo adresa" className="input" />
+            </label>
+            <label className="label">
+              Kdy
+              <input
+                name="when"
+                required
+                defaultValue={`${formatDay(from)} – ${formatDay(to)}`}
+                placeholder="např. příští týden odpoledne"
+                className="input"
+              />
+            </label>
+            <label className="label">
+              Kontakt (nepovinné)
+              <input name="contact" placeholder="Telefon nebo e-mail, pokud se máme ozvat" className="input" />
+            </label>
+            <label className="label">
+              Poznámka (nepovinné)
+              <input name="note" placeholder={mode === "mobile" ? "např. přijeďte do práce" : "např. SUV, mám pneu na discích"} className="input" />
+            </label>
+            <button className="btn-primary py-2 text-base sm:col-span-2">Uložit poptávku</button>
+          </form>
+        )
+      )}
       <ul className="flex flex-col gap-4">
         {results.map((shop) => {
           const rims = priceOf(shop.prices, "rims", vehicle);
