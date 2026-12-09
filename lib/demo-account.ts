@@ -1,56 +1,29 @@
-import type { Role } from "./tires.ts";
+import { DEMO_LOGIN_ALIASES, DEMO_USERS, type DemoUser } from "./demo-users.mjs";
 
 /**
- * Demo účty pro zájemce – jeden pro každou roli, přihlášení jménem (`demo-ridic`, `demo-servis`, `demo`)
- * a heslem `demo`. Neon Auth chce e-mail a heslo aspoň 8 znaků, proto server (app/api/auth) před
- * přihlášením přeloží jméno na e-mail demo účtu a heslo na `DEMO_PASSWORD` z env (společné pro všechny).
+ * Demo účty pro zájemce – jeden pro každou roli, přihlášení jménem (`demo1`, `demo2`, `demo3`) a heslem `demo`.
+ * Neon Auth chce e-mail a heslo aspoň 8 znaků, proto server (app/api/auth) před přihlášením přeloží jméno
+ * na technický e-mail demo účtu a heslo na `DEMO_PASSWORD` z env (společné pro všechny). Účty zakládá sám
+ * build (scripts/seed.mjs → lib/demo-users-db.mjs), pojistkou je první demo přihlášení.
  * Role demo účtu je pevná (lib/access.ts), data dostane ze seedu (lib/demo-data.ts).
  */
 export const DEMO_PASSWORD_LOGIN = "demo";
 
-export type DemoAccount = {
-  login: string;
-  email: string;
-  role: Role;
-  name: string;
+export type DemoAccount = DemoUser & {
   label: string;
   description: string;
   /** Kam po přihlášení. */
   home: string;
 };
 
-export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
-  {
-    login: "demo-ridic",
-    email: "demo-ridic@prezuti-demo.cz",
-    role: "driver",
-    name: "Demo řidič",
-    label: "řidič",
-    description: "najde termín a zarezervuje přezutí; jednu rezervaci už má",
-    home: "/",
-  },
-  {
-    login: "demo-servis",
-    email: "demo-servis@prezuti-demo.cz",
-    role: "shop",
-    name: "Demo servis",
-    label: "servis",
-    description: "schválený pneuservis s ceníkem, sloty a dnešní frontou",
-    home: "/servis/den",
-  },
-  {
-    login: "demo",
-    email: "demo@prezuti-demo.cz",
-    role: "admin",
-    name: "Demo provozovatel",
-    label: "provozovatel",
-    description: "administrace: schvalování servisů a čísla",
-    home: "/admin",
-  },
-];
+const UI: Record<DemoUser["role"], Pick<DemoAccount, "label" | "description" | "home">> = {
+  driver: { label: "řidič", description: "najde termín a zarezervuje přezutí; jednu rezervaci už má", home: "/" },
+  shop: { label: "servis", description: "schválený pneuservis s ceníkem, sloty a dnešní frontou", home: "/servis/den" },
+  admin: { label: "provozovatel", description: "administrace: schvalování servisů a čísla", home: "/admin" },
+};
 
-/** E-mail demo provozovatele (dřívější jediný demo účet). */
-export const DEMO_EMAIL = "demo@prezuti-demo.cz";
+export const DEMO_ACCOUNTS: readonly DemoAccount[] = DEMO_USERS.map((user) => ({ ...user, ...UI[user.role] }));
+
 
 export function demoAccountByEmail(email: string | null | undefined): DemoAccount | undefined {
   const address = (email ?? "").trim().toLowerCase();
@@ -63,7 +36,7 @@ export function isDemoOwner(userId: string, demoUserIds: ReadonlySet<string>): b
 }
 
 /**
- * Demo jméno + heslo `demo` → e-mail demo účtu a `demoPassword` (+ účet);
+ * Demo jméno (`demoN`, alias `demo` = provozovatel) + heslo `demo` → e-mail demo účtu a `demoPassword` (+ účet);
  * jinak (i bez `demoPassword`) beze změny.
  */
 export function resolveDemoLogin(
@@ -71,7 +44,8 @@ export function resolveDemoLogin(
   password: string,
   demoPassword: string | undefined,
 ): { email: string; password: string; account?: DemoAccount } {
-  const login = email.trim().toLowerCase();
+  const typed = email.trim().toLowerCase();
+  const login = DEMO_LOGIN_ALIASES[typed as keyof typeof DEMO_LOGIN_ALIASES] ?? typed;
   const account = DEMO_ACCOUNTS.find((a) => a.login === login);
   if (demoPassword && account && password === DEMO_PASSWORD_LOGIN) {
     return { email: account.email, password: demoPassword, account };

@@ -1,14 +1,12 @@
-import { demoAccountByEmail } from "./demo-account.ts";
-
 /**
  * Smí se e-mail zaregistrovat? `list` je obsah env `ALLOWED_EMAILS`: čárkami oddělené
  * celé e-maily (`jan@firma.cz`) nebo domény začínající `@` (`@firma.cz`). Oddělovat jde
  * i středníkem (factory `env:` pro Cloud Run čárky v hodnotě nepovolí).
- * Prázdný nebo chybějící seznam = registrace pro nikoho. Demo účty (`DEMO_ACCOUNTS`) projdou vždy.
+ * Prázdný nebo chybějící seznam = registrace pro nikoho. Demo účty se registrací nezakládají
+ * (zakládá je build, lib/demo-users-db.mjs), takže jejich e-maily tu povolené nejsou – nikdo si je nezabere.
  */
 export function isEmailAllowed(email: string, list: string | undefined): boolean {
   const address = email.trim().toLowerCase();
-  if (demoAccountByEmail(address)) return true;
   const domain = address.slice(address.lastIndexOf("@"));
   return (list ?? "")
     .split(/[,;]/)
