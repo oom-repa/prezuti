@@ -86,12 +86,12 @@ Registrace jen pro pozvané: e-maily nebo domény (`@firma.cz`) z env `ALLOWED_E
 
 Demo pro zájemce – účet pro každou roli, heslo vždy `demo` (na přihlašovací stránce tlačítka „Vyzkoušet jako …“):
 
-| Jméno | Role | Co má hotové |
+| Jméno | Role / jméno v appce | Co má hotové |
 | --- | --- | --- |
-| `demo1` | řidič | nadcházející rezervace (+ jedna hotová) u servisu Pneu Smíchov |
-| `demo2` | servis | schválený Pneu Smíchov ze seedu s ceníkem, sloty na 14 dní a dnešní frontou (doplňuje se denně) |
-| `demo3` | provozovatel | administrace; měnit smí jen ukázková data (servisy ze seedu a demo účtů) |
+| `ridic.pavel` | řidič Pavel Horák | nadcházející rezervace (+ jedna hotová) u servisu Pneu Smíchov, na jeho jméno |
+| `servis.smichov` | servis Pneu Smíchov | schválený servis ze seedu s ceníkem, sloty na 14 dní a dnešní frontou (doplňuje se denně) |
+| `provozovatel` | provozovatel | administrace; měnit smí jen ukázková data (servisy ze seedu a demo účtů) |
 
-Starší `demo` / `demo` funguje dál jako provozovatel. Server (`app/api/auth`) jméno přeloží na technický e-mail `demoN@prezuti-demo.cz` (`lib/demo-users.mjs`, uživatel ho nevidí) a heslo na env `DEMO_PASSWORD` (společné pro všechny, ve Vercelu typ sensitive).
+Skryté aliasy (na stránce nejsou): `demo` / `demo` = provozovatel, dřívější `demo1`–`demo3` = řidič, servis, provozovatel. Server (`app/api/auth`) jméno přeloží na technický e-mail demo účtu (`lib/demo-users.mjs`, uživatel ho nevidí; zůstává z dřívějška `demoN@prezuti-demo.cz`, takže se nezakládají nové účty) a heslo na env `DEMO_PASSWORD` (společné pro všechny, ve Vercelu typ sensitive).
 
-**Nic se nezakládá ručně.** Produkční build (`vercel-build`) po migracích spustí `scripts/seed.mjs`: doplní ukázková data ze `seed.sql` (idempotentně) a `lib/demo-users-db.mjs` založí chybějící demo účty přímo ve schématu `neon_auth` (uživatel s ověřeným e-mailem + přihlášení heslem ve formátu Better Auth, scrypt), nastaví jim roli v `profiles` a demo servisu předá servis ze seedu. Když heslo neodpovídá `DEMO_PASSWORD` (např. po jeho změně), přepíše ho. Přímý zápis nepotřebuje síť k Neon Auth, trusted domains ani webhook. Pojistka: když demo přihlášení selže, server totéž udělá za běhu a přihlášení zopakuje. Role demo účtů je pevná (`lib/access.ts`), denně doplňovaná demo data řeší `lib/demo-data.ts`. E-maily demo účtů se běžnou registrací zabrat nedají.
+**Nic se nezakládá ručně.** Produkční build (`vercel-build`) po migracích spustí `scripts/seed.mjs`: doplní ukázková data ze `seed.sql` (idempotentně) a `lib/demo-users-db.mjs` založí chybějící demo účty přímo ve schématu `neon_auth` (uživatel s ověřeným e-mailem + přihlášení heslem ve formátu Better Auth, scrypt), srovná jejich jméno (i na rezervacích demo řidiče), nastaví roli v `profiles` a demo servisu předá servis ze seedu. Když heslo neodpovídá `DEMO_PASSWORD` (např. po jeho změně), přepíše ho. Přímý zápis nepotřebuje síť k Neon Auth, trusted domains ani webhook. Pojistka: když demo přihlášení selže, server totéž udělá za běhu a přihlášení zopakuje. Role demo účtů je pevná (`lib/access.ts`), denně doplňovaná demo data řeší `lib/demo-data.ts`. E-maily demo účtů se běžnou registrací zabrat nedají.

@@ -83,13 +83,13 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
         <section className="mt-6 flex flex-col gap-2 border-t border-slate-200 pt-4" data-testid="demo-accounts">
           <h2 className="font-semibold">Vyzkoušet bez registrace</h2>
           <p className="text-sm text-slate-500">
-            Nebo se přihlaste ručně: {DEMO_ACCOUNTS.map((a) => `${a.login} – ${a.label}`).join(", ")}; heslo vždy {DEMO_PASSWORD_LOGIN}.
+            Nebo se přihlaste ručně: {DEMO_ACCOUNTS.map((a) => a.login).join(", ")}; heslo vždy {DEMO_PASSWORD_LOGIN}.
           </p>
           {DEMO_ACCOUNTS.map((account) => (
             <button key={account.login} type="button" disabled={pending} onClick={() => tryDemo(account)} className="btn text-left">
-              <span className="font-medium">Vyzkoušet jako {account.label}</span>
+              <span className="font-medium">Vyzkoušet jako {account.title}</span>
               <span className="block text-xs text-slate-500">
-                {account.login} – {account.label} · {account.description}
+                {account.title} – {account.login} · {account.description}
               </span>
             </button>
           ))}

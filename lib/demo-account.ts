@@ -1,7 +1,8 @@
 import { DEMO_LOGIN_ALIASES, DEMO_USERS, type DemoUser } from "./demo-users.mjs";
 
 /**
- * Demo účty pro zájemce – jeden pro každou roli, přihlášení jménem (`demo1`, `demo2`, `demo3`) a heslem `demo`.
+ * Demo účty pro zájemce – jeden pro každou roli, přihlášení jménem (`ridic.pavel`, `servis.smichov`, `provozovatel`)
+ * a heslem `demo`.
  * Neon Auth chce e-mail a heslo aspoň 8 znaků, proto server (app/api/auth) před přihlášením přeloží jméno
  * na technický e-mail demo účtu a heslo na `DEMO_PASSWORD` z env (společné pro všechny). Účty zakládá sám
  * build (scripts/seed.mjs → lib/demo-users-db.mjs), pojistkou je první demo přihlášení.
@@ -36,7 +37,7 @@ export function isDemoOwner(userId: string, demoUserIds: ReadonlySet<string>): b
 }
 
 /**
- * Demo jméno (`demoN`, alias `demo` = provozovatel) + heslo `demo` → e-mail demo účtu a `demoPassword` (+ účet);
+ * Demo jméno (`ridic.pavel`…, skryté aliasy `demo` a `demoN`) + heslo `demo` → e-mail demo účtu a `demoPassword` (+ účet);
  * jinak (i bez `demoPassword`) beze změny.
  */
 export function resolveDemoLogin(
@@ -45,7 +46,7 @@ export function resolveDemoLogin(
   demoPassword: string | undefined,
 ): { email: string; password: string; account?: DemoAccount } {
   const typed = email.trim().toLowerCase();
-  const login = DEMO_LOGIN_ALIASES[typed as keyof typeof DEMO_LOGIN_ALIASES] ?? typed;
+  const login: string = DEMO_LOGIN_ALIASES[typed as keyof typeof DEMO_LOGIN_ALIASES] ?? typed;
   const account = DEMO_ACCOUNTS.find((a) => a.login === login);
   if (demoPassword && account && password === DEMO_PASSWORD_LOGIN) {
     return { email: account.email, password: demoPassword, account };

@@ -16,7 +16,7 @@ export default async function ShopProfilePage() {
           <Link href="/auth/sign-in" className="font-semibold text-teal-800">
             přihlášení jako demo servis
           </Link>{" "}
-          (jméno demo2, heslo demo).
+          (jméno servis.smichov, heslo demo).
         </p>
       </div>
     );

@@ -30,7 +30,8 @@ function jsonRequest(request: Request, body: unknown): Request {
 }
 
 /**
- * Přihlášení demo jménem (`demo1`–`demo3`, starší `demo`) a heslem `demo` přepíše na demo účet
+ * Přihlášení demo jménem (`ridic.pavel`, `servis.smichov`, `provozovatel`; skryté aliasy `demo`, `demo1`–`demo3`)
+ * a heslem `demo` přepíše na demo účet
  * (heslo z env DEMO_PASSWORD). Účty zakládá build; když přesto chybí (nebo neodpovídá heslo),
  * založí/opraví je lib/demo-users-db.mjs přímo v databázi a přihlášení se zopakuje.
  */

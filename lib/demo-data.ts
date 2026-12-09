@@ -8,7 +8,7 @@ import { TIME_ZONE } from "@/lib/tires";
 // Ukázková data pro každého řidiče: kdo ještě nemá žádnou rezervaci, dostane dvě fiktivní –
 // nadcházející přezutí v servisu ze seedu (zabere volný slot) a jedno už hotové z minulosti.
 // Servisy a jejich sloty jsou sdílené ze seed.sql. Servisy a admin data nedostávají.
-// Demo servis (`demo2`) dostane servis ze seedu i s ceníkem, sloty a dnešní frontou (ensureDemoShop).
+// Demo servis (`servis.smichov`) dostane servis ze seedu i s ceníkem, sloty a dnešní frontou (ensureDemoShop).
 
 export { DEMO_SHOP_ID };
 
