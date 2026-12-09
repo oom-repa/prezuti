@@ -23,4 +23,6 @@ test("prázdný nebo chybějící seznam nepovolí nikoho", () => {
 test("demo účet projde vždy, i s prázdným seznamem", () => {
   assert.equal(isEmailAllowed(DEMO_EMAIL, undefined), true);
   assert.equal(isEmailAllowed(DEMO_EMAIL.toUpperCase(), "jan@firma.cz"), true);
+  assert.equal(isEmailAllowed("demo-servis@prezuti-demo.cz", undefined), true);
+  assert.equal(isEmailAllowed("jiny@prezuti-demo.cz", undefined), false);
 });

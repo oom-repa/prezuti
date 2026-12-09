@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { DEMO_ACCOUNTS, DEMO_PASSWORD_LOGIN, type DemoAccount } from "@/lib/demo-account";
 
 export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; next?: string }) {
   // Návrat tam, odkud uživatel přišel (např. rozpracovaná rezervace); jen cesty v rámci appky.
@@ -11,22 +12,39 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
+  async function signIn(email: string, password: string, home = target) {
+    setPending(true);
+    setError("");
+    try {
+      // @neon/auth při chybě (např. špatné heslo) výjimku vyhazuje, jindy ji vrací v `error`.
+      const { error } = await authClient.signIn.email({ email, password });
+      if (error) throw error;
+      window.location.assign(home);
+    } catch (e) {
+      const message = (e as { message?: string } | null)?.message ?? "";
+      setError(message === "Invalid email or password" ? "Špatný e-mail nebo heslo" : message || "Nepovedlo se");
+      setPending(false);
+    }
+  }
+
+  /** Demo přihlášení jménem role a heslem `demo` (server ho přeloží na demo účet). */
+  function tryDemo(account: DemoAccount) {
+    return signIn(account.login, DEMO_PASSWORD_LOGIN, target === "/" ? account.home : target);
+  }
+
   // onSubmit místo `action`: React po akci formulář vyprázdní a po špatném hesle by zmizel i e-mail.
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setPending(true);
-    setError("");
     const email = String(form.get("email"));
     const password = String(form.get("password"));
+    if (mode === "sign-in") return signIn(email, password);
+    setPending(true);
+    setError("");
     try {
-      // @neon/auth při chybě (např. špatné heslo) výjimku vyhazuje, jindy ji vrací v `error`.
-      const { error } =
-        mode === "sign-up"
-          ? await authClient.signUp.email({ email, password, name: String(form.get("name")) })
-          : await authClient.signIn.email({ email, password });
+      const { error } = await authClient.signUp.email({ email, password, name: String(form.get("name")) });
       if (error) throw error;
-      window.location.href = target;
+      window.location.assign(target);
     } catch (e) {
       const message = (e as { message?: string } | null)?.message ?? "";
       setError(message === "Invalid email or password" ? "Špatný e-mail nebo heslo" : message || "Nepovedlo se");
@@ -48,7 +66,6 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
         className="input"
       />
       <input name="password" type="password" placeholder="Heslo (aspoň 8 znaků)" minLength={mode === "sign-up" ? 8 : undefined} required className="input" />
-      {mode === "sign-in" && <p className="text-sm text-slate-500">Vyzkoušení: jméno demo, heslo demo</p>}
       {error && <p className="text-red-600">{error}</p>}
       <button disabled={pending} className="btn-primary">
         {mode === "sign-up" ? "Zaregistrovat" : "Přihlásit"}
@@ -61,6 +78,19 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
         <Link href={`/auth/sign-up${query}`} className="text-sm text-slate-500">
           Nemám účet – registrace
         </Link>
+      )}
+      {mode === "sign-in" && (
+        <section className="mt-6 flex flex-col gap-2 border-t border-slate-200 pt-4" data-testid="demo-accounts">
+          <h2 className="font-semibold">Vyzkoušet bez registrace</h2>
+          {DEMO_ACCOUNTS.map((account) => (
+            <button key={account.login} type="button" disabled={pending} onClick={() => tryDemo(account)} className="btn text-left">
+              <span className="font-medium">Vyzkoušet jako {account.label}</span>
+              <span className="block text-xs text-slate-500">
+                {account.description} · jméno {account.login}, heslo {DEMO_PASSWORD_LOGIN}
+              </span>
+            </button>
+          ))}
+        </section>
       )}
     </form>
   );

@@ -1,11 +1,26 @@
 import { saveShop } from "@/app/actions";
-import { getOwnShop, requireProfile } from "@/lib/access";
+import Link from "next/link";
+import { getOwnShop, isDemoProfile, requireProfile } from "@/lib/access";
 import { priceLists } from "@/lib/queries";
 import { priceOf, SERVICE_LABELS, SERVICE_TYPES, VEHICLE_CLASSES, VEHICLE_LABELS } from "@/lib/tires";
 
 // Profil servisu a ceník. Vyplněním se z řidiče stane servis (do schválení adminem neveřejný).
 export default async function ShopProfilePage() {
   const profile = await requireProfile();
+  if (isDemoProfile(profile) && profile.role !== "shop") {
+    return (
+      <div className="mx-auto max-w-xl">
+        <h1 className="h1">Pro servisy</h1>
+        <p>
+          Demo účet má pevnou roli. Pohled servisu si vyzkoušíte po{" "}
+          <Link href="/auth/sign-in" className="font-semibold text-teal-800">
+            přihlášení jako demo servis
+          </Link>{" "}
+          (jméno demo-servis, heslo demo).
+        </p>
+      </div>
+    );
+  }
   const shop = await getOwnShop(profile.userId);
   const prices = shop ? ((await priceLists([shop.id])).get(shop.id) ?? []) : [];
 

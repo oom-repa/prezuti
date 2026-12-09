@@ -84,4 +84,12 @@ Projekt napojený na repo, framework **Next.js** (výslovně), region `fra1`, bu
 
 Registrace jen pro pozvané: e-maily nebo domény (`@firma.cz`) z env `ALLOWED_EMAILS` (čárkami, typ *plain*; prázdné = nikdo, přihlášení existujících účtů funguje dál). Kontrolu v `app/api/auth` jde obejít přímým voláním Neon Auth, proto ji skutečně vynucuje blokující webhook Neon Auth `user.before_create` na `https://<adresa appky>/api/neon-auth-webhook` (*Settings → Better Auth → Webhooks*).
 
-Demo pro zájemce: přihlášení jménem `demo` a heslem `demo` server přeloží na demo účet `demo@prezuti-demo.cz` (`lib/demo-account.ts`); jeho heslo je jen v env `DEMO_PASSWORD` (ve Vercelu typ sensitive).
+Demo pro zájemce – účet pro každou roli, heslo vždy `demo` (na přihlašovací stránce tlačítka „Vyzkoušet jako …“):
+
+| Jméno | Role | Co má hotové |
+| --- | --- | --- |
+| `demo-ridic` | řidič | nadcházející rezervace (+ jedna hotová) u servisu Pneu Smíchov |
+| `demo-servis` | servis | schválený Pneu Smíchov ze seedu s ceníkem, sloty na 14 dní a dnešní frontou (doplňuje se denně) |
+| `demo` | provozovatel | administrace; měnit smí jen ukázková data (servisy ze seedu a demo účtů), SPZ skutečných řidičů nevidí |
+
+Server (`app/api/auth`) jméno přeloží na e-mail `<jméno>@prezuti-demo.cz` (`lib/demo-account.ts`) a heslo na env `DEMO_PASSWORD` (společné pro všechny tři, ve Vercelu typ sensitive). Chybějící demo účet se při prvním demo přihlášení sám založí. Role demo účtů je pevná (`lib/access.ts`), demo data doplňuje `lib/demo-data.ts`.
