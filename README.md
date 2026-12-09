@@ -65,6 +65,7 @@ Přezouvání pneumatik je dvakrát ročně boj: fronty, čekání, nejistý ča
 - Rezervace je atomická: `UPDATE slots … WHERE status = 'free'` s `FOR UPDATE SKIP LOCKED` v transakci + unikátní index „jedna platná rezervace na slot“
 - `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu); `seed.sql` – fiktivní data (3 servisy s ceníky, sloty na 14 dní se 2 stáními, 5 rezervací)
 - `lib/demo-data.ts` – řidič bez rezervací dostane po přihlášení 2 ukázkové (nadcházející přezutí a jedno hotové)
+- Zpětná vazba (`components/feedback.tsx`, `app/api/feedback`, `lib/feedback*.ts`): tlačítko „Zpětná vazba“ na každé stránce i bez přihlášení (Chyba / Nápad / Dojem, diktování, nepovinné „Kdo jste“), po rezervaci jednou za návštěvu „Bylo to rychlejší než volat do servisu?“ (palec), v denní frontě servisu „Co mi tu chybí?“. Hledání bez volného termínu nabídne „Kdy a kde potřebujete přezout?“ a uloží poptávku (`saveDemand`, tabulka `demands`, přehled v `/admin`). Vše jde do DB a s `FEEDBACK_GITHUB_TOKEN` (jen právo zakládat issues v jednom repu) i jako issue do `FEEDBACK_GITHUB_REPO` (výchozí `oom-repa/zpetna-vazba`) se štítkem `prezuti`. Přikládá se stránka, verze (commit), účet a role, prohlížeč, okno a poslední chyba z konzole, nikdy obsah rezervací. Odkaz `?od=jmeno` se uloží do cookie a přidá se ke všemu, co ten člověk pošle.
 
 ## Spuštění
 
