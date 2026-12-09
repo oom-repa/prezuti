@@ -1,5 +1,7 @@
 import { setShopApproved } from "@/app/actions";
-import { requireAdmin } from "@/lib/access";
+import { isDemoProfile, requireAdmin } from "@/lib/access";
+import { isDemoOwner } from "@/lib/demo-account";
+import { demoUserIds } from "@/lib/demo-data";
 import { allShops, bookingSpeedVotes, recentBookings, recentDemands, weeklyMetrics } from "@/lib/queries";
 import { BOOKING_STATUS_LABELS, formatDateTime, formatDay, formatPrice, noShowRate, VEHICLE_LABELS } from "@/lib/tires";
 
@@ -7,20 +9,29 @@ const percent = (v: number | null) => (v === null ? "–" : `${Math.round(v * 10
 
 // Admin platformy: schvalování servisů, metriky, přehled rezervací.
 export default async function AdminPage() {
-  await requireAdmin();
-  const [shopList, bookingList, weeks, demandList, votes] = await Promise.all([
+  const admin = await requireAdmin();
+  const [shopList, bookingList, weeks, demandList, votes, demoIds] = await Promise.all([
     allShops(),
     recentBookings(),
     weeklyMetrics(),
     recentDemands(),
     bookingSpeedVotes(),
+    demoUserIds(),
   ]);
+  // Demo provozovatel je veřejný: skutečné servisy jen vidí a SPZ skutečných řidičů má skryté.
+  const demo = isDemoProfile(admin);
+  const editable = (userId: string) => !demo || isDemoOwner(userId, demoIds);
   const done = weeks.reduce((s, w) => s + w.done, 0);
   const noShow = weeks.reduce((s, w) => s + w.no_show, 0);
 
   return (
     <div>
       <h1 className="h1">Admin</h1>
+      {demo && (
+        <p className="mb-4 rounded bg-amber-50 p-3 text-sm text-amber-800">
+          Demo účet provozovatele: měnit jde jen ukázková data, skutečné servisy a údaje řidičů jsou jen pro čtení.
+        </p>
+      )}
 
       <h2 className="h2">Servisy</h2>
       <ul className="flex flex-col gap-2">
@@ -36,9 +47,11 @@ export default async function AdminPage() {
               ) : (
                 <span className="badge bg-amber-100 text-amber-800">Čeká</span>
               )}
-              <form action={setShopApproved.bind(null, shop.id, !shop.approved)}>
-                <button className={shop.approved ? "btn" : "btn-primary"}>{shop.approved ? "Pozastavit" : "Schválit"}</button>
-              </form>
+              {editable(shop.userId) && (
+                <form action={setShopApproved.bind(null, shop.id, !shop.approved)}>
+                  <button className={shop.approved ? "btn" : "btn-primary"}>{shop.approved ? "Pozastavit" : "Schválit"}</button>
+                </form>
+              )}
             </span>
           </li>
         ))}
@@ -128,7 +141,7 @@ export default async function AdminPage() {
               <tr key={booking.id} className="border-t border-slate-200">
                 <td className="pr-3">{formatDateTime(slot.startAt)}</td>
                 <td className="pr-3">{shopName}</td>
-                <td className="pr-3 font-mono">{booking.plate}</td>
+                <td className="pr-3 font-mono">{editable(booking.driverId) ? booking.plate : "•••"}</td>
                 <td className="pr-3">{booking.serviceType === "mobile" ? "mobilní" : "v servisu"}</td>
                 <td className="pr-3">{formatPrice(booking.price)}</td>
                 <td>{BOOKING_STATUS_LABELS[booking.status]}</td>

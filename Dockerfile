@@ -1,4 +1,4 @@
-# Záložní cesta mimo Vercel (např. Cloud Run). Při startu proběhnou migrace.
+# Záložní cesta mimo Vercel (např. Cloud Run). Při startu proběhnou migrace, seed a založení demo účtů.
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -14,4 +14,6 @@ COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY --from=build /app/migrations ./migrations
 COPY --from=build /app/scripts ./scripts
-CMD ["sh", "-c", "node scripts/migrate.mjs && node server.js"]
+COPY --from=build /app/seed.sql ./seed.sql
+COPY --from=build /app/lib/demo-users.mjs /app/lib/demo-users-db.mjs ./lib/
+CMD ["sh", "-c", "node scripts/migrate.mjs && node scripts/seed.mjs && node server.js"]

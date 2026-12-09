@@ -1,5 +1,6 @@
 -- Fiktivní demo data: 3 servisy s ceníky, sloty na 14 dní (2 stání, Po–Pá 8–17, So 8–12), 5 rezervací.
--- Majitelé servisů a řidiči jsou smyšlená id (nejde se za ně přihlásit). Spouštět ručně: npm run db:seed
+-- Majitelé servisů a řidiči jsou smyšlená id (nejde se za ně přihlásit). Spouští scripts/seed.mjs při každém
+-- produkčním buildu, proto je idempotentní: doplní jen to, co chybí.
 
 INSERT INTO shops (id, user_id, name, address, city, district, opening_hours, phone, bays,
                    mobile_service, mobile_area, mobile_fee, cancel_hours, approved) VALUES
@@ -33,7 +34,7 @@ FROM (VALUES ('a0000000-0000-4000-8000-000000000001'::uuid), ('a0000000-0000-400
 WHERE extract(isodow FROM d) < 6 OR (extract(isodow FROM d) = 6 AND h < 12)
 ON CONFLICT DO NOTHING;
 
--- 5 rezervací zítra a pozítří (zabere sloty na stání 1).
+-- 5 rezervací zítra a pozítří (zabere sloty na stání 1); jen když ze seedu žádná nadcházející není.
 WITH picked AS (
   SELECT s.id, row_number() OVER (ORDER BY s.start_at, s.shop_id) AS n
   FROM slots s
@@ -41,6 +42,10 @@ WITH picked AS (
     AND (s.start_at AT TIME ZONE 'Europe/Prague')::date BETWEEN (now() AT TIME ZONE 'Europe/Prague')::date + 1
                                                             AND (now() AT TIME ZONE 'Europe/Prague')::date + 2
     AND extract(hour FROM s.start_at AT TIME ZONE 'Europe/Prague') IN (9, 11, 13)
+    AND NOT EXISTS (
+      SELECT 1 FROM bookings b JOIN slots bs ON bs.id = b.slot_id
+      WHERE b.driver_id LIKE 'seed-driver-%' AND b.status <> 'cancelled'
+        AND bs.start_at >= ((now() AT TIME ZONE 'Europe/Prague')::date + 1) AT TIME ZONE 'Europe/Prague')
 ), demo (n, driver, plate, name, phone, vehicle, on_rims, services, price) AS (
   VALUES (1, 'seed-driver-1', '1AB 2345', 'Jan Testovací', '+420 700 000 001', 'car', true, ARRAY['rims'], 600),
          (2, 'seed-driver-2', '2BC 3456', 'Eva Ukázková', '+420 700 000 002', 'suv', false, ARRAY['tires', 'balancing'], 1700),

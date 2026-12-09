@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { currentProfile } from "@/lib/access";
-import { DEMO_EMAIL } from "@/lib/demo-account";
+import { demoAccountByEmail } from "@/lib/demo-account";
 import { APP_NAME, cleanRef, DEFAULT_FEEDBACK_REPO, REF_COOKIE } from "@/lib/feedback";
 
 // Serverová část zpětné vazby: kontext odesílatele a založení issue v soukromém repu.
@@ -12,7 +12,7 @@ const ROLE_LABELS = { driver: "řidič", shop: "servis", admin: "admin" } as con
 export async function feedbackContext() {
   const profile = await currentProfile().catch(() => null);
   const ref = cleanRef((await cookies()).get(REF_COOKIE)?.value);
-  const role = profile ? `${ROLE_LABELS[profile.role]}${profile.email === DEMO_EMAIL ? " (demo účet)" : ""}` : null;
+  const role = profile ? `${ROLE_LABELS[profile.role]}${demoAccountByEmail(profile.email) ? " (demo účet)" : ""}` : null;
   return {
     userId: profile?.userId ?? null,
     userEmail: profile?.email ?? null,

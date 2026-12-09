@@ -63,7 +63,7 @@ Přezouvání pneumatik je dvakrát ročně boj: fronty, čekání, nejistý ča
 - `lib/tires.ts` – čistá logika: číselníky, cena, plán slotů, lhůta zrušení, heatmapa (testy v `tests/`)
 - `lib/access.ts` – profil a role přihlášeného; `lib/auth.ts` – Neon Auth
 - Rezervace je atomická: `UPDATE slots … WHERE status = 'free'` s `FOR UPDATE SKIP LOCKED` v transakci + unikátní index „jedna platná rezervace na slot“
-- `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu); `seed.sql` – fiktivní data (3 servisy s ceníky, sloty na 14 dní se 2 stáními, 5 rezervací)
+- `migrations/NNN_*.sql` + `scripts/migrate.mjs` – migrace (na Vercelu při produkčním buildu); `seed.sql` + `scripts/seed.mjs` – fiktivní data (3 servisy s ceníky, sloty na 14 dní se 2 stáními, 5 rezervací) a demo účty, při každém produkčním buildu, idempotentně
 - `lib/demo-data.ts` – řidič bez rezervací dostane po přihlášení 2 ukázkové (nadcházející přezutí a jedno hotové)
 - Zpětná vazba (`components/feedback.tsx`, `app/api/feedback`, `lib/feedback*.ts`): tlačítko „Zpětná vazba“ na každé stránce i bez přihlášení (Chyba / Nápad / Dojem, diktování, nepovinné „Kdo jste“), po rezervaci jednou za návštěvu „Bylo to rychlejší než volat do servisu?“ (palec), v denní frontě servisu „Co mi tu chybí?“. Hledání bez volného termínu nabídne „Kdy a kde potřebujete přezout?“ a uloží poptávku (`saveDemand`, tabulka `demands`, přehled v `/admin`). Vše jde do DB a s `FEEDBACK_GITHUB_TOKEN` (jen právo zakládat issues v jednom repu) i jako issue do `FEEDBACK_GITHUB_REPO` (výchozí `oom-repa/zpetna-vazba`) se štítkem `prezuti`. Přikládá se stránka, verze (commit), účet a role, prohlížeč, okno a poslední chyba z konzole, nikdy obsah rezervací. Odkaz `?od=jmeno` se uloží do cookie a přidá se ke všemu, co ten člověk pošle.
 
@@ -72,7 +72,7 @@ Přezouvání pneumatik je dvakrát ročně boj: fronty, čekání, nejistý ča
 ```bash
 cp .env.example .env.local   # hodnoty z Neon konzole
 npm install
-npm run db:migrate && npm run db:seed
+npm run db:migrate && npm run db:seed   # seed = ukázková data + demo účty (na Vercelu běží sám při buildu)
 npm run dev
 npm test && npm run lint && npm run build
 ```
@@ -81,8 +81,18 @@ Docker: `docker build -t prezuti . && docker run -p 3000:3000 --env-file .env.lo
 
 ## Nasazení (Vercel)
 
-Projekt napojený na repo, framework **Next.js** (výslovně), region `fra1`, build command `npm run vercel-build`, proměnné z `.env.example` jako *sensitive*. V Neonu přidat produkční adresu do *Auth → trusted domains*. Postup: `PLAYBOOK.md` v `oom-repa/factory`.
+Projekt napojený na repo, framework **Next.js** (výslovně), region `fra1`, build command `npm run vercel-build` (migrace → seed a demo účty → `next build`), proměnné z `.env.example` jako *sensitive*. V Neonu přidat produkční adresu do *Auth → trusted domains*. Postup: `PLAYBOOK.md` v `oom-repa/factory`.
 
 Registrace jen pro pozvané: e-maily nebo domény (`@firma.cz`) z env `ALLOWED_EMAILS` (čárkami, typ *plain*; prázdné = nikdo, přihlášení existujících účtů funguje dál). Kontrolu v `app/api/auth` jde obejít přímým voláním Neon Auth, proto ji skutečně vynucuje blokující webhook Neon Auth `user.before_create` na `https://<adresa appky>/api/neon-auth-webhook` (*Settings → Better Auth → Webhooks*).
 
-Demo pro zájemce: přihlášení jménem `demo` a heslem `demo` server přeloží na demo účet `demo@prezuti-demo.cz` (`lib/demo-account.ts`); jeho heslo je jen v env `DEMO_PASSWORD` (ve Vercelu typ sensitive).
+Demo pro zájemce – účet pro každou roli, heslo vždy `demo` (na přihlašovací stránce tlačítka „Vyzkoušet jako …“):
+
+| Jméno | Role / jméno v appce | Co má hotové |
+| --- | --- | --- |
+| `ridic.pavel` | řidič Pavel Horák | nadcházející rezervace (+ jedna hotová) u servisu Pneu Smíchov, na jeho jméno |
+| `servis.smichov` | servis Pneu Smíchov | schválený servis ze seedu s ceníkem, sloty na 14 dní a dnešní frontou (doplňuje se denně) |
+| `provozovatel` | provozovatel | administrace; měnit smí jen ukázková data (servisy ze seedu a demo účtů) |
+
+Skryté aliasy (na stránce nejsou): `demo` / `demo` = provozovatel, dřívější `demo1`–`demo3` = řidič, servis, provozovatel. Server (`app/api/auth`) jméno přeloží na technický e-mail demo účtu (`lib/demo-users.mjs`, uživatel ho nevidí; zůstává z dřívějška `demoN@prezuti-demo.cz`, takže se nezakládají nové účty) a heslo na env `DEMO_PASSWORD` (společné pro všechny, ve Vercelu typ sensitive).
+
+**Nic se nezakládá ručně.** Produkční build (`vercel-build`) po migracích spustí `scripts/seed.mjs`: doplní ukázková data ze `seed.sql` (idempotentně) a `lib/demo-users-db.mjs` založí chybějící demo účty přímo ve schématu `neon_auth` (uživatel s ověřeným e-mailem + přihlášení heslem ve formátu Better Auth, scrypt), srovná jejich jméno (i na rezervacích demo řidiče), nastaví roli v `profiles` a demo servisu předá servis ze seedu. Když heslo neodpovídá `DEMO_PASSWORD` (např. po jeho změně), přepíše ho. Přímý zápis nepotřebuje síť k Neon Auth, trusted domains ani webhook. Pojistka: když demo přihlášení selže, server totéž udělá za běhu a přihlášení zopakuje. Role demo účtů je pevná (`lib/access.ts`), denně doplňovaná demo data řeší `lib/demo-data.ts`. E-maily demo účtů se běžnou registrací zabrat nedají.

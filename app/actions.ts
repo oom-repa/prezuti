@@ -3,8 +3,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin, requireProfile, requireShop } from "@/lib/access";
+import { isDemoProfile, requireAdmin, requireProfile, requireShop } from "@/lib/access";
 import { db } from "@/lib/db";
+import { isDemoShop } from "@/lib/demo-data";
 import { demandText, KIND_LABELS } from "@/lib/feedback";
 import { createFeedbackIssue, feedbackContext } from "@/lib/feedback-server";
 import { priceLists } from "@/lib/queries";
@@ -33,6 +34,8 @@ const checked = (form: FormData, key: string) => form.get(key) === "on";
 /** Založení nebo úprava profilu servisu a ceníku. Nový servis čeká na schválení adminem. */
 export async function saveShop(form: FormData) {
   const profile = await requireProfile();
+  // Demo účty mají pevnou roli: servis z demo řidiče ani provozovatele nevznikne.
+  if (isDemoProfile(profile) && profile.role !== "shop") throw new Error("Demo účet nemůže změnit roli");
   const values = {
     name: text(form, "name"),
     address: text(form, "address"),
@@ -239,7 +242,9 @@ export async function saveDemand(form: FormData) {
 // --- Admin ---
 
 export async function setShopApproved(shopId: string, approved: boolean) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  // Demo provozovatel je veřejný: smí schvalovat/pozastavovat jen servisy ze seedu a demo účtů.
+  if (isDemoProfile(admin) && !(await isDemoShop(shopId))) throw new Error("Demo účet smí měnit jen ukázková data");
   await db().update(shops).set({ approved }).where(eq(shops.id, shopId));
   revalidatePath("/admin");
 }
