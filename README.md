@@ -51,6 +51,38 @@ Přezouvání pneumatik je dvakrát ročně boj: fronty, čekání, nejistý ča
 - Rozhoduje, jestli prototyp ukáže podnikatelský potenciál nápadu.
 - Repo je veřejné: žádná tajemství, v seedu jen vymyšlená data.
 
+## Demo
+
+Stejný text je v appce na stránce **O tomto demu** (`/o-demu`, odkaz v hlavičce a na přihlašovací stránce, i bez přihlášení).
+
+Přezutí je rezervační systém pro přezouvání pneumatik. Pneuservisy vypíšou volné termíny a řidič si z mobilu za minutu zarezervuje přesný čas, v servisu nebo s mobilní službou, která přijede za ním. Servis pak u pultu odbavuje denní frontu a vidí, kdy má špičky. Platí se na místě. Všechna data v demu (servisy, ceníky, řidiči, SPZ, rezervace) jsou vymyšlená.
+
+**Role:** řidič (hledá a rezervuje, může zrušit), servis (profil s ceníkem, termíny, denní fronta, obsazenost), provozovatel (schvaluje servisy, sleduje čísla). Demo účty `ridic.pavel`, `servis.smichov`, `provozovatel`, heslo vždy `demo`; na přihlašovací stránce tlačítka „Vyzkoušet jako …“.
+
+**Co skutečně funguje** (ukládá se do databáze):
+- hledání volných termínů a rezervace, termín se zabere okamžitě a dva řidiči ho dostat nemohou;
+- mobilní služba s příplatkem a adresou, cena podle ceníku servisu a typu vozu;
+- přehled vlastních rezervací a zrušení do lhůty nastavené servisem;
+- profil servisu, ceník, hromadné generování termínů, ruční blokace;
+- denní fronta (přijato, hotovo, nedorazil), tisková sjetina, obsazenost po dnech;
+- schvalování servisů a čísla v administraci;
+- zpětná vazba z každé stránky a poptávka, když není volný termín.
+
+**Co je ukázkové nebo zatím chybí:**
+- servisy, ceníky a termíny na dva týdny dopředu jsou předvyplněné, demo servis má každý den připravenou frontu tří řidičů;
+- demo řidič (i každý nový řidič) dostane automaticky dvě ukázkové rezervace, nadcházející a hotovou;
+- demo účty sdílí všichni zájemci, demo provozovatel smí měnit jen ukázková data;
+- potvrzení je jen na obrazovce: SMS, e-maily ani online platba nejsou (platí se na místě);
+- mapa servisů, sklad pneumatik (jen číslo úložky) a věrnostní program nejsou;
+- registrace nových účtů je jen pro pozvané.
+
+**Ukázka za pět minut:**
+1. **Řidič:** „Vyzkoušet jako Řidič Pavel“ → „Praha“ → „Hledat volné termíny“ → nejbližší termín, SPZ, potvrdit. Rezervace je hned v „Moje rezervace“, kde jde i zrušit.
+2. **Mobilní služba:** ve vyhledávání „Mobilní (přijedeme)“; u servisu je příplatek za výjezd, ve formuláři adresa.
+3. **Servis:** odhlásit, „Vyzkoušet jako Servis Pneu Smíchov“ → v dnešní frontě přijato, pak hotovo nebo nedorazil; odtud i tisková sjetina.
+4. **Obsazenost:** „Můj servis“ → obsazenost po dnech (špičky) a hromadné vygenerování termínů (např. dva týdny, dvě stání).
+5. **Provozovatel:** „Vyzkoušet jako Provozovatel“ → schvalování servisů, rezervace po týdnech, podíl nedorazivších, poptávky.
+
 ## Role a stránky
 
 - **Řidič** (každý přihlášený): `/` hledání (město/část, datum od–do, v servisu / mobilní, vůz) → nejbližší volné sloty s cenou → `/rezervace/nova` → `/moje` (přehled, zrušení do X hodin předem podle servisu).

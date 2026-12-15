@@ -23,6 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {profile && <Link href="/moje">Moje rezervace</Link>}
             {profile && (profile.role === "shop" ? <Link href="/servis">Můj servis</Link> : <Link href="/servis/profil">Pro servisy</Link>)}
             {profile?.role === "admin" && <Link href="/admin">Admin</Link>}
+            <Link href="/o-demu">O tomto demu</Link>
             <span className="ml-auto flex items-center gap-3">
               {profile ? (
                 <>
