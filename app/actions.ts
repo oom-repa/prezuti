@@ -5,7 +5,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isDemoProfile, requireAdmin, requireProfile, requireShop } from "@/lib/access";
 import { db } from "@/lib/db";
-import { isDemoShop } from "@/lib/demo-data";
+import { ensureDemoShop, isDemoShop } from "@/lib/demo-data";
+import { resetDemoData } from "@/lib/demo-reset.mjs";
+import { DEMO_USERS } from "@/lib/demo-users.mjs";
+import { ensureDemoUsers } from "@/lib/demo-users-db.mjs";
 import { demandText, KIND_LABELS } from "@/lib/feedback";
 import { createFeedbackIssue, feedbackContext } from "@/lib/feedback-server";
 import { priceLists } from "@/lib/queries";
@@ -247,4 +250,27 @@ export async function setShopApproved(shopId: string, approved: boolean) {
   if (isDemoProfile(admin) && !(await isDemoShop(shopId))) throw new Error("Demo účet smí měnit jen ukázková data");
   await db().update(shops).set({ approved }).where(eq(shops.id, shopId));
   revalidatePath("/admin");
+}
+
+/**
+ * „Přegenerovat demo data“: smaže ukázková data (servisy ze seedu a demo účtů, rezervace fiktivních a demo řidičů)
+ * a nahraje výchozí sadu s daty od dneška, pak srovná demo účty všech rolí a demo servisu připraví dnešní frontu.
+ * Smí každý provozovatel, i demo (mění jen ukázková data). Skutečné servisy, zpětnou vazbu a poptávky nechá být.
+ */
+export async function resetDemo(form: FormData) {
+  await requireAdmin();
+  const connectionString = process.env.DATABASE_URL!;
+  await resetDemoData({ connectionString });
+  let accounts = "ok";
+  const password = process.env.DEMO_PASSWORD;
+  if (!password) {
+    accounts = "bez-hesla";
+  } else {
+    const users = await ensureDemoUsers({ connectionString, password });
+    const shopUser = users.find((u) => DEMO_USERS.find((d) => d.login === u.login)?.role === "shop");
+    if (shopUser) await ensureDemoShop(shopUser.userId);
+  }
+  revalidatePath("/", "layout");
+  const back = text(form, "back") === "/o-demu" ? "/o-demu" : "/admin";
+  redirect(`${back}?pregenerovano=${accounts}`);
 }

@@ -1,14 +1,19 @@
 import Link from "next/link";
+import { ResetDemoButton, ResetDemoNotice } from "@/components/reset-demo-button";
+import { currentProfile } from "@/lib/access";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD_LOGIN } from "@/lib/demo-account";
 
 export const metadata = { title: "O tomto demu – Přezutí" };
 
 // Popis dema pro člověka, který ho nestavěl: co appka dělá, role, co je skutečné a co ukázkové, postup ukázky.
 // Stejný text je v README (sekce „Demo“). Stránka je veřejná (proxy.ts).
-export default function AboutDemoPage() {
+export default async function AboutDemoPage({ searchParams }: { searchParams: Promise<{ pregenerovano?: string }> }) {
+  const { pregenerovano } = await searchParams;
+  const profile = await currentProfile();
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="h1">O tomto demu</h1>
+      <ResetDemoNotice status={pregenerovano} />
       <p className="mb-3">
         Přezutí je rezervační systém pro přezouvání pneumatik. Pneuservisy vypíšou volné termíny a řidič si z mobilu za
         minutu zarezervuje přesný čas, v servisu nebo s mobilní službou, která přijede za ním. Servis pak u pultu odbavuje
@@ -83,9 +88,17 @@ export default function AboutDemoPage() {
         </li>
         <li className="mb-1">
           <strong>Provozovatel:</strong> „Vyzkoušet jako Provozovatel“ → v administraci schvalování servisů, rezervace po
-          týdnech, podíl nedorazivších a poptávky.
+          týdnech, podíl nedorazivších a poptávky. Po ukázce tu demo vrátíte do výchozího stavu tlačítkem „Přegenerovat demo data“.
         </li>
       </ol>
+
+      <h2 className="h2">Vrátit demo do výchozího stavu</h2>
+      <p className="mb-3 text-sm">
+        Tlačítko „Přegenerovat demo data“ smaže všechno, co v demu přibylo nebo se změnilo, a nahraje výchozí ukázková data
+        s termíny od dneška včetně demo účtů všech rolí. Jde to opakovat kdykoli. Najdete ho v administraci provozovatele
+        {profile?.role === "admin" ? " a tady:" : " (přihlaste se jako Provozovatel)."}
+      </p>
+      {profile?.role === "admin" && <ResetDemoButton back="/o-demu" />}
     </div>
   );
 }

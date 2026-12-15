@@ -7,7 +7,7 @@ import { TIME_ZONE } from "@/lib/tires";
 
 // Ukázková data pro každého řidiče: kdo ještě nemá žádnou rezervaci, dostane dvě fiktivní –
 // nadcházející přezutí v servisu ze seedu (zabere volný slot) a jedno už hotové z minulosti.
-// Servisy a jejich sloty jsou sdílené ze seed.sql. Servisy a admin data nedostávají.
+// Servisy a jejich sloty jsou sdílené ze seedu (lib/seed-data.mjs). Servisy a admin data nedostávají.
 // Demo servis (`servis.smichov`) dostane servis ze seedu i s ceníkem, sloty a dnešní frontou (ensureDemoShop).
 
 export { DEMO_SHOP_ID };
@@ -155,7 +155,7 @@ export async function ensureDemoShop(userId: string) {
           AND (s.start_at AT TIME ZONE ${TIME_ZONE})::date = ${today}
           AND extract(hour FROM s.start_at AT TIME ZONE ${TIME_ZONE}) IN (9, 11, 14)
       ), demo (n, driver, plate, name, phone, vehicle, on_rims, services, price) AS (
-        VALUES (1, 'seed-driver-1', '1AB 2345', 'Jan Testovací', '+420 700 000 001', 'car', true, ARRAY['rims'], 600),
+        VALUES (1, 'seed-driver-1', '1AB 2345', 'Jan Novák', '+420 700 000 001', 'car', true, ARRAY['rims'], 600),
                (2, 'seed-driver-2', '2BC 3456', 'Eva Ukázková', '+420 700 000 002', 'suv', false, ARRAY['tires', 'balancing'], 1800),
                (3, 'seed-driver-4', '4DE 5678', 'Lucie Vzorová', '+420 700 000 004', 'car', true, ARRAY['rims', 'storage'], 1400)
       ), inserted AS (
