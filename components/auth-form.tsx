@@ -93,6 +93,9 @@ export function AuthForm({ mode, next = "" }: { mode: "sign-in" | "sign-up"; nex
               </span>
             </button>
           ))}
+          <Link href="/o-demu" className="text-sm text-teal-800">
+            O tomto demu: co funguje, co je ukázkové a jak demo předvést
+          </Link>
         </section>
       )}
     </form>

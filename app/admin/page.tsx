@@ -1,4 +1,5 @@
 import { setShopApproved } from "@/app/actions";
+import { ResetDemoButton, ResetDemoNotice } from "@/components/reset-demo-button";
 import { isDemoProfile, requireAdmin } from "@/lib/access";
 import { isDemoOwner } from "@/lib/demo-account";
 import { demoUserIds } from "@/lib/demo-data";
@@ -8,7 +9,8 @@ import { BOOKING_STATUS_LABELS, formatDateTime, formatDay, formatPrice, noShowRa
 const percent = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)} %`);
 
 // Admin platformy: schvalování servisů, metriky, přehled rezervací.
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ pregenerovano?: string }> }) {
+  const { pregenerovano } = await searchParams;
   const admin = await requireAdmin();
   const [shopList, bookingList, weeks, demandList, votes, demoIds] = await Promise.all([
     allShops(),
@@ -27,11 +29,23 @@ export default async function AdminPage() {
   return (
     <div>
       <h1 className="h1">Admin</h1>
+      <ResetDemoNotice status={pregenerovano} />
       {demo && (
         <p className="mb-4 rounded bg-amber-50 p-3 text-sm text-amber-800">
           Demo účet provozovatele: měnit jde jen ukázková data, skutečné servisy a údaje řidičů jsou jen pro čtení.
         </p>
       )}
+
+      <section className="card mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex-1 text-sm">
+          <strong>Demo data</strong>
+          <span className="block text-slate-500">
+            Smaže ukázkové servisy, termíny a rezervace (i to, co přibylo při zkoušení) a nahraje výchozí sadu s termíny od
+            dneška včetně demo účtů všech rolí. Skutečné servisy, zpětnou vazbu a poptávky nechá být.
+          </span>
+        </div>
+        <ResetDemoButton back="/admin" />
+      </section>
 
       <h2 className="h2">Servisy</h2>
       <ul className="flex flex-col gap-2">
