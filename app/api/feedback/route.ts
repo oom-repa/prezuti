@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { issueBody, issueTitle, parseFeedbackInput, type FeedbackRecord } from "@/lib/feedback";
 import { createFeedbackIssue, feedbackContext } from "@/lib/feedback-server";
 import { feedback } from "@/lib/schema";
+import { takeFeedbackSlot } from "@/lib/feedback-limit";
 
 /**
  * Zpětná vazba (i od nepřihlášených): uloží se do tabulky `feedback` a s FEEDBACK_GITHUB_TOKEN
@@ -13,6 +14,8 @@ export async function POST(request: Request) {
   if (!input) return Response.json({ ok: false, error: "Napište prosím pár slov." }, { status: 400 });
 
   const ctx = await feedbackContext();
+  const limited = await takeFeedbackSlot(db(), request.headers, ctx.userId);
+  if (limited) return Response.json({ ok: false, error: limited }, { status: 429 });
   const record: FeedbackRecord = { ...input, ref: ctx.ref, user_email: ctx.userEmail, role: ctx.role, app_version: ctx.appVersion };
 
   const [saved] = await db()

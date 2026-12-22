@@ -2,6 +2,7 @@
 
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isDemoProfile, requireAdmin, requireProfile, requireShop } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -25,6 +26,7 @@ import {
   type BookingStatus,
   type VehicleClass,
 } from "@/lib/tires";
+import { takeFeedbackSlot } from "@/lib/feedback-limit";
 
 // Všechny zápisy. Každá akce si ověří přihlášení a vlastnictví (v zadání „RLS“).
 
@@ -227,6 +229,8 @@ export async function saveDemand(form: FormData) {
     ref: ctx.ref,
     userId: ctx.userId,
   } as const;
+  const back = new URLSearchParams({ q: text(form, "q"), from, to, mode, vehicle });
+  if (await takeFeedbackSlot(db(), await headers(), ctx.userId)) redirect(`/?${back}&poptavka=limit`);
   const [saved] = await db().insert(demands).values(values).returning({ id: demands.id });
 
   const body = [
@@ -238,8 +242,7 @@ export async function saveDemand(form: FormData) {
   const issueUrl = await createFeedbackIssue(`[${KIND_LABELS.demand}] ${values.place || "?"}, ${values.wantedWhen || "?"}`.slice(0, 200), body);
   if (issueUrl) await db().update(demands).set({ githubIssueUrl: issueUrl }).where(eq(demands.id, saved.id));
 
-  const back = new URLSearchParams({ q: text(form, "q"), from, to, mode, vehicle, poptavka: "1" });
-  redirect(`/?${back}`);
+  redirect(`/?${back}&poptavka=1`);
 }
 
 // --- Admin ---
