@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { currentProfile } from "@/lib/access";
 import { demoAccountByEmail } from "@/lib/demo-account";
 import { APP_NAME, cleanRef, DEFAULT_FEEDBACK_REPO, REF_COOKIE } from "@/lib/feedback";
+import { GITHUB_TIMEOUT_MS } from "@/lib/feedback-limit";
 
 // Serverová část zpětné vazby: kontext odesílatele a založení issue v soukromém repu.
 // Token FEEDBACK_GITHUB_TOKEN (jen právo zakládat issues v jednom repu) nikdy neopouští server.
@@ -30,6 +31,7 @@ export async function createFeedbackIssue(title: string, body: string): Promise<
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
       method: "POST",
+      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",

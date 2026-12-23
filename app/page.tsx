@@ -76,7 +76,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
       </form>
 
       {results.length === 0 && <p className="text-slate-500">Nic jsme nenašli. Zkuste jiné město nebo delší rozsah dní.</p>}
-      {params.poptavka ? (
+      {params.poptavka === "1" ? (
         <p className="mb-6 rounded bg-emerald-50 p-3 text-emerald-800" role="status" data-testid="demand-saved">
           Díky, poptávku jsme uložili. Dáme vědět servisům v okolí.
         </p>
@@ -85,6 +85,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
           <form action={saveDemand} className="card mb-6 grid grid-cols-1 gap-3 border-teal-200 bg-teal-50 sm:grid-cols-2" data-testid="demand-form">
             <h2 className="text-lg font-semibold sm:col-span-2">Kdy a kde potřebujete přezout?</h2>
             <p className="-mt-2 text-sm text-slate-600 sm:col-span-2">Volný termín teď nemáme. Napište, co hledáte, a pomůže nám to získat servisy tam, kde chybí.</p>
+            {params.poptavka === "limit" && (
+              <p className="text-sm text-red-700 sm:col-span-2" role="alert">
+                Poptávek je teď moc. Zkuste to prosím později.
+              </p>
+            )}
             <input type="hidden" name="q" value={q} />
             <input type="hidden" name="from" value={from} />
             <input type="hidden" name="to" value={to} />
