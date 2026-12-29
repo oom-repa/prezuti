@@ -1,5 +1,7 @@
 # Přezutí (prezuti)
 
+**Běží na:** https://prezuti.vercel.app
+
 Marketplace pro přezutí pneumatik (MVP): pneuservisy vypíšou sloty, řidič si z mobilu zarezervuje přesný čas (v servisu nebo mobilní službu s příplatkem), servis odbavuje denní frontu a sleduje obsazenost. Platba na místě.
 
 **Stack:** Next.js 16 (App Router) + TypeScript + Tailwind, Neon Postgres + Drizzle (jen query builder), Neon Auth (Managed Better Auth, e-mail + heslo). Hosting Vercel (`fra1`), `Dockerfile` jako záložní cesta.
